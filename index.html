@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Brainrot Detector</title>
+<style>
+  body { font-family: sans-serif; background: #111; color: #fff; max-width: 550px; margin: 20px auto; padding: 0 15px; }
+  button { width: 100%; padding: 16px; font-size: 18px; font-weight: bold; border: none; border-radius: 8px; cursor: pointer; background: #22c55e; color: #000; margin-bottom: 12px; }
+  button.stop { background: #ef4444; color: #fff; }
+  .box { background: #1c1c21; padding: 12px; border-radius: 8px; margin-bottom: 12px; }
+  textarea { width: 100%; height: 55px; background: #09090b; color: #fff; border: 1px solid #333; border-radius: 6px; padding: 8px; box-sizing: border-box; margin-top: 6px; }
+  #log { height: 140px; overflow-y: auto; background: #09090b; padding: 10px; border-radius: 6px; border: 1px solid #333; font-size: 14px; }
+</style>
+</head>
+<body>
+<h2>Brainrot Detector</h2>
+<button id="btn">Start Listening</button>
+<div class="box"><label>Cringe MP3: </label><input type="file" id="mp3" accept="audio/*"></div>
+<div class="box"><label>Trigger Words:</label><textarea id="words">aura, skibidi, rizz, sigma, gyatt, ohio, beta</textarea></div>
+<div class="box"><div id="log">Ready...</div></div>
+
+<script>
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const btn = document.getElementById("btn"), log = document.getElementById("log");
+let rec, audio, active = false, last = 0, text = "";
+
+document.getElementById("mp3").onchange = e => { if (e.target.files[0]) audio = new Audio(URL.createObjectURL(e.target.files[0])); };
+
+function playCringe() {
+  if (Date.now() - last < 3000) return;
+  last = Date.now();
+  if (audio) { audio.currentTime = 0; audio.play().catch(buzz); } else buzz();
+}
+
+function buzz() {
+  const c = new (window.AudioContext || window.webkitAudioContext)(), o = c.createOscillator();
+  o.type = "sawtooth"; o.frequency.setValueAtTime(150, c.currentTime);
+  o.frequency.exponentialRampToValueAtTime(45, c.currentTime + 0.6);
+  o.connect(c.destination); o.start(); o.stop(c.currentTime + 0.6);
+}
+
+if (SR) {
+  rec = new SR(); rec.continuous = true; rec.interimResults = true;
+  rec.onresult = e => {
+    let mid = "";
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const t = e.results[i][0].transcript;
+      e.results[i].isFinal ? text += t + " " : mid += t;
+    }
+    const recent = (text + mid).toLowerCase().slice(-45);
+    const list = document.getElementById("words").value.split(",").map(w => w.trim().toLowerCase()).filter(Boolean);
+    if (list.some(w => new RegExp(`\\b${w}\\b`).test(recent))) playCringe();
+    log.textContent = text + mid; log.scrollTop = log.scrollHeight;
+  };
+  rec.onend = () => { if (active) try { rec.start(); } catch {} };
+} else log.textContent = "Use Google Chrome for speech detection.";
+
+btn.onclick = async () => {
+  active = !active;
+  btn.textContent = active ? "Stop Listening" : "Start Listening";
+  btn.className = active ? "stop" : "";
+  if (active && rec) {
+    text = ""; log.textContent = "Listening...";
+    try { await navigator.wakeLock.request("screen"); } catch {}
+    rec.start();
+  } else if (rec) rec.stop();
+};
+</script>
+</body>
+</html>
