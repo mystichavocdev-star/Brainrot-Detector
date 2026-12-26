@@ -12,26 +12,29 @@
   .box { background: #1c1c21; padding: 12px; border-radius: 8px; margin-bottom: 10px; }
   textarea { width: 100%; height: 75px; background: #09090b; color: #fff; border: 1px solid #333; border-radius: 6px; padding: 8px; box-sizing: border-box; margin-top: 6px; font-size: 13px; }
   #log { height: 130px; overflow-y: auto; background: #09090b; padding: 10px; border-radius: 6px; border: 1px solid #333; font-size: 14px; }
+  #hit { color: #f87171; font-weight: bold; margin-bottom: 8px; min-height: 20px; }
 </style>
 </head>
 <body>
 <h2>Brainrot Detector</h2>
+<div id="hit"></div>
 <button id="btn">Start Listening</button>
 <button id="testBtn" class="test">Test Random Cringe SFX</button>
-<div class="box"><label>Optional Custom MP3s (select multiple): </label><input type="file" id="mp3" accept="audio/*" multiple></div>
-<div class="box"><label>Trigger Words:</label><textarea id="words">aura, skibidi, rizz, sigma, gyatt, ohio, beta, alpha, fanum tax, mewing, mogging, looksmaxxing, edging, gooning, griddy, grimace, baby gronk, livvy dunne, cocomelon, lankybox, digital circus, pomni, jax, tung tung, sahur, tralalero, tralala, bombardiro, crocodilo, lirili, larila, brr brr patapim, boneca ambalabu, chimpazini bananini, capuccino assassino, ballerina cappuccina, brainrot, cringe, sus, sussy, baka, uwu, owo, yeet, cap, no cap, bussin, slay, pookie, delulu, yap, yapping, glazer, glazing, npc, ratio, diddy, low taper fade, ninja</textarea></div>
+<div class="box"><label>Optional Custom MP3s: </label><input type="file" id="mp3" accept="audio/*" multiple></div>
+<div class="box"><label>Pure Brainrot Words:</label><textarea id="words">aura, skibidi, rizz, rizzler, sigma, gyatt, fanum tax, mewing, mogging, looksmaxxing, baby gronk, livvy dunne, lankybox, tung tung, sahur, tralalero, tralala, bombardiro, crocodilo, lirili, larila, brr brr patapim, boneca ambalabu, chimpazini bananini, capuccino assassino, ballerina cappuccina, brainrot, low taper fade</textarea></div>
 <div class="box"><div id="log">Ready...</div></div>
 
 <script>
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-const btn = document.getElementById("btn"), log = document.getElementById("log");
+const btn = document.getElementById("btn"), log = document.getElementById("log"), hit = document.getElementById("hit");
 let rec, customSounds = [], active = false, last = 0, text = "";
 
 document.getElementById("mp3").onchange = e => {
   customSounds = Array.from(e.target.files).map(f => new Audio(URL.createObjectURL(f)));
 };
 
-function playRandomSFX() {
+function playRandomSFX(word = "TEST") {
+  hit.textContent = "TRIGGERED BY: " + word.toUpperCase();
   if (customSounds.length) {
     const pick = customSounds[Math.floor(Math.random() * customSounds.length)];
     pick.currentTime = 0; pick.play().catch(synthCringe); return;
@@ -49,40 +52,43 @@ function synthCringe() {
     o.type = "sine"; o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(32, t + 0.75);
     g.gain.setValueAtTime(1, t); g.gain.exponentialRampToValueAtTime(0.01, t + 0.8);
     o.start(t); o.stop(t + 0.8);
-  } else if (pick === 1) { // Sad Cringe Trombone
+  } else if (pick === 1) { // Sad Trombone
     o.type = "sawtooth"; g.gain.setValueAtTime(0.3, t);
     [293, 277, 261, 246].forEach((f, i) => o.frequency.setValueAtTime(f, t + i * 0.25));
     o.frequency.linearRampToValueAtTime(215, t + 1.15); g.gain.exponentialRampToValueAtTime(0.01, t + 1.2);
     o.start(t); o.stop(t + 1.2);
-  } else if (pick === 2) { // Metal Pipe Clang
+  } else if (pick === 2) { // Metal Pipe
     o.type = "square"; o.frequency.setValueAtTime(880, t); o.frequency.exponentialRampToValueAtTime(415, t + 0.6);
     g.gain.setValueAtTime(0.45, t); g.gain.exponentialRampToValueAtTime(0.01, t + 0.65);
     o.start(t); o.stop(t + 0.65);
-  } else if (pick === 3) { // Dying of Cringe Siren
+  } else if (pick === 3) { // Cringe Siren
     o.type = "sawtooth"; o.frequency.setValueAtTime(600, t); o.frequency.linearRampToValueAtTime(140, t + 0.8);
     g.gain.setValueAtTime(0.35, t); g.gain.exponentialRampToValueAtTime(0.01, t + 0.85);
     o.start(t); o.stop(t + 0.85);
-  } else { // Windows Error Bonk
+  } else { // Error Bonk
     o.type = "triangle"; o.frequency.setValueAtTime(190, t); o.frequency.setValueAtTime(130, t + 0.12);
     g.gain.setValueAtTime(0.6, t); g.gain.exponentialRampToValueAtTime(0.01, t + 0.45);
     o.start(t); o.stop(t + 0.45);
   }
 }
 
-document.getElementById("testBtn").onclick = playRandomSFX;
+document.getElementById("testBtn").onclick = () => playRandomSFX("TEST");
 
 if (SR) {
   rec = new SR(); rec.continuous = true; rec.interimResults = true;
   rec.onresult = e => {
-    let mid = "";
+    let newestChunk = "", mid = "";
     for (let i = e.resultIndex; i < e.results.length; i++) {
       const s = e.results[i][0].transcript;
-      e.results[i].isFinal ? text += s + " " : mid += s;
+      newestChunk += s + " ";
+      if (e.results[i].isFinal) text += s + " ";
+      else mid += s;
     }
-    const recent = (text + mid).toLowerCase().slice(-55);
+    const clean = newestChunk.toLowerCase();
     const list = document.getElementById("words").value.split(",").map(w => w.trim().toLowerCase()).filter(Boolean);
-    if (list.some(w => recent.includes(w)) && Date.now() - last > 2000) {
-      last = Date.now(); playRandomSFX();
+    const matched = list.find(w => new RegExp(`\\b${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(clean));
+    if (matched && Date.now() - last > 2500) {
+      last = Date.now(); playRandomSFX(matched);
     }
     log.textContent = text + mid; log.scrollTop = log.scrollHeight;
   };
@@ -94,7 +100,7 @@ btn.onclick = async () => {
   btn.textContent = active ? "Stop Listening" : "Start Listening";
   btn.className = active ? "stop" : "";
   if (active && rec) {
-    text = ""; log.textContent = "Listening...";
+    text = ""; hit.textContent = ""; log.textContent = "Listening...";
     try { await navigator.wakeLock.request("screen"); } catch {}
     rec.start();
   } else if (rec) rec.stop();
